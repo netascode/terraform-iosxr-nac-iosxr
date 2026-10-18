@@ -1,6 +1,42 @@
 ## Unreleased
 
+- `hw_module_shutdown` sypport added for 8000 series
+- `multicast_routing` support added
+- `rsvp` support added
+- `router_pim` support added
+- `router_mld` support added
+- `router_igmp` support added
+- `ethernet_sla` support added
+- `ethernet_cfm` support added
+- `clock` now uses the `iosxr_clock_8000` resource on Cisco 8000 devices and `iosxr_clock` on all other devices.
+- Add `device_is_8000` local, derived from the new `hardware` attribute of `iosxr_device_info`, to select Cisco 8000 specific resources.
+- `password6_encryption` support added
+- `controllers` support added for `optics`
+- `frequency_synchronization` support added
+- `macsec` support added
+- `icmp` support added
+- `ipv6` support added
+- `hw_module` support added
+- `track` support added
+- `ipsla` support added
+- `call_home` support added
+- `performance_measurement` support added
+- `l2vpn` support added for `xconnect_groups`
+- `evpn` support added for `evis_srv6`
+- Add multi-version support for IOS-XR 24.4.2, 25.4.2 and 26.2.1. The module reads the IOS-XR version of each device with the `iosxr_device_info` data source
 - BREAKING CHANGE: Remove the deprecated device-level `cli_templates` attribute. Define CLI templates via the unified `templates` structure with `type: cli`, applied by name at global/device-group/device scope
+- Fix: preserve newlines in multi-line CLI templates so IOS-XR submode configuration is applied correctly instead of being collapsed onto a single line
+- BREAKING CHANGE: Rename the `iosxr_gnmi` resource to `iosxr_yang`. The new resource can be used with GNMI and Netconf transport protocols.
+- `snmp_server` support added for `contexts` and `context_mappings`.
+- BREAKING CHANGE: Extract BGP neighbors into standalone `iosxr_router_bgp_neighbor` and `iosxr_router_bgp_vrf_neighbor` modules to resolve a circular dependency.
+- `clock` support added for `timezone`.
+- `http_client` support added.
+- `grpc` support added.
+- `logging` support added for `events.link_status`.
+- `mpls_ldp` support added for `neighbor_password_encrypted`.
+- `policy_maps` classes support added for `random_detect_ecn`.
+- `router_isis_processes` address family support added for `apply_weight` (ECMP/UCMP).
+- `interfaces` bundle-ether and bundle-ether subinterfaces support added for `macsec`.
 - BREAKING CHANGE: Consolidate L2VPN configuration under a single `l2vpn` object. Bridge domains are now nested under their parent bridge group (with `name` replacing `bridge_group_name`/`bridge_domain_name`) and pseudowire classes moved under `l2vpn`.
 - `routed_interfaces` (BVI) support added to bridge domains.
 - Fix deadlock when removing a routing set and updating the referencing route-policy in the same apply.

@@ -50,10 +50,27 @@ locals {
         interface_name = try(core_interface.name, local.defaults.iosxr.devices.configuration.evpn.groups.core_interfaces.name, null)
       }]
     }]
-    srv6_locators = try(length(local.device_config[device.name].evpn.srv6.locators) == 0, true) ? null : [for locator in local.device_config[device.name].evpn.srv6.locators : {
+    srv6_locators = local.device_is_25x[device.name] ? null : try(length(local.device_config[device.name].evpn.srv6.locators) == 0, true) ? null : [for locator in local.device_config[device.name].evpn.srv6.locators : {
       locator_name                        = try(locator.name, local.defaults.iosxr.devices.configuration.evpn.srv6.locators.name, null)
       usid_allocation_wide_local_id_block = try(locator.usid_allocation_wide_local_id_block, local.defaults.iosxr.devices.configuration.evpn.srv6.locators.usid_allocation_wide_local_id_block, null)
     }]
+    srv6_locator_name                                = local.device_is_25x[device.name] ? try(local.device_config[device.name].evpn.srv6.locators[0].name, null) : null
+    srv6_locator_usid_allocation_wide_local_id_block = local.device_is_25x[device.name] ? try(local.device_config[device.name].evpn.srv6.locators[0].usid_allocation_wide_local_id_block, null) : null
+    virtual_interfaces = local.device_is_25x[device.name] ? (try(length(local.device_config[device.name].evpn.virtual.interfaces) == 0, true) ? null : [for interface in local.device_config[device.name].evpn.virtual.interfaces : {
+      interface_name = try(interface.name, local.defaults.iosxr.devices.configuration.evpn.virtual.interfaces.name, null)
+      ethernet_segment_bgp_rt = try(
+        provider::utils::normalize_mac(
+          try(interface.ethernet_segment.route_target, local.defaults.iosxr.devices.configuration.evpn.virtual.interfaces.ethernet_segment.route_target),
+          "colon"
+        ),
+        null
+      )
+      ethernet_segment_esi_zero                     = try(interface.ethernet_segment.esi_zero, local.defaults.iosxr.devices.configuration.evpn.virtual.interfaces.ethernet_segment.esi_zero, null)
+      ethernet_segment_service_carving_hrw          = try(interface.ethernet_segment.service_carving_hrw, local.defaults.iosxr.devices.configuration.evpn.virtual.interfaces.ethernet_segment.service_carving_hrw, null)
+      ethernet_segment_convergence_mac_mobility     = try(interface.ethernet_segment.convergence.mac_mobility, local.defaults.iosxr.devices.configuration.evpn.virtual.interfaces.ethernet_segment.convergence.mac_mobility, null)
+      ethernet_segment_convergence_nexthop_tracking = try(interface.ethernet_segment.convergence.nexthop_tracking, local.defaults.iosxr.devices.configuration.evpn.virtual.interfaces.ethernet_segment.convergence.nexthop_tracking, null)
+      ethernet_segment_convergence_reroute          = try(interface.ethernet_segment.convergence.reroute, local.defaults.iosxr.devices.configuration.evpn.virtual.interfaces.ethernet_segment.convergence.reroute, null)
+    }]) : null
     virtual_neighbors = try(length(local.device_config[device.name].evpn.virtual.neighbors) == 0, true) ? null : [for neighbor in local.device_config[device.name].evpn.virtual.neighbors : {
       address = try(neighbor.address, local.defaults.iosxr.devices.configuration.evpn.virtual.neighbors.address, null)
       pw_id   = try(neighbor.pw_id, local.defaults.iosxr.devices.configuration.evpn.virtual.neighbors.pw_id, null)
@@ -144,6 +161,9 @@ resource "iosxr_evpn" "evpn" {
   virtual_access_evi_ethernet_segment_esi_zero              = each.value.virtual_access_evi_ethernet_segment_esi_zero
   groups                                                    = each.value.groups
   srv6_locators                                             = each.value.srv6_locators
+  srv6_locator_name                                         = each.value.srv6_locator_name
+  srv6_locator_usid_allocation_wide_local_id_block          = each.value.srv6_locator_usid_allocation_wide_local_id_block
+  virtual_interfaces                                        = each.value.virtual_interfaces
   virtual_neighbors                                         = each.value.virtual_neighbors
   virtual_vfis                                              = each.value.virtual_vfis
 
@@ -228,6 +248,134 @@ resource "iosxr_evpn_evi" "evpn_evi" {
   etree                            = each.value.etree
   etree_leaf                       = each.value.etree_leaf
   etree_rt_leaf                    = each.value.etree_rt_leaf
+  bgp_route_target_import_two_byte_as_format = try(length([for rt in each.value.bgp_route_target_import : rt if rt.format == "two_byte_as"]) == 0, true) ? null : [
+    for rt in each.value.bgp_route_target_import : {
+      as_number       = rt.as_number
+      assigned_number = rt.assigned_number
+    } if rt.format == "two_byte_as"
+  ]
+  bgp_route_target_import_four_byte_as_format = try(length([for rt in each.value.bgp_route_target_import : rt if rt.format == "four_byte_as"]) == 0, true) ? null : [
+    for rt in each.value.bgp_route_target_import : {
+      as_number       = rt.as_number
+      assigned_number = rt.assigned_number
+    } if rt.format == "four_byte_as"
+  ]
+  bgp_route_target_import_ipv4_address_format = try(length([for rt in each.value.bgp_route_target_import : rt if rt.format == "ipv4_address"]) == 0, true) ? null : [
+    for rt in each.value.bgp_route_target_import : {
+      ipv4_address    = rt.ipv4_address
+      assigned_number = rt.assigned_number
+    } if rt.format == "ipv4_address"
+  ]
+  bgp_route_target_export_two_byte_as_format = try(length([for rt in each.value.bgp_route_target_export : rt if rt.format == "two_byte_as"]) == 0, true) ? null : [
+    for rt in each.value.bgp_route_target_export : {
+      as_number       = rt.as_number
+      assigned_number = rt.assigned_number
+    } if rt.format == "two_byte_as"
+  ]
+  bgp_route_target_export_four_byte_as_format = try(length([for rt in each.value.bgp_route_target_export : rt if rt.format == "four_byte_as"]) == 0, true) ? null : [
+    for rt in each.value.bgp_route_target_export : {
+      as_number       = rt.as_number
+      assigned_number = rt.assigned_number
+    } if rt.format == "four_byte_as"
+  ]
+  bgp_route_target_export_ipv4_address_format = try(length([for rt in each.value.bgp_route_target_export : rt if rt.format == "ipv4_address"]) == 0, true) ? null : [
+    for rt in each.value.bgp_route_target_export : {
+      ipv4_address    = rt.ipv4_address
+      assigned_number = rt.assigned_number
+    } if rt.format == "ipv4_address"
+  ]
+
+  depends_on = [
+    iosxr_evpn.evpn
+  ]
+}
+
+##### EVPN SRv6 EVI #####
+
+locals {
+  evpn_evis_srv6 = flatten([
+    for device in local.devices : [
+      for evi in try(local.device_config[device.name].evpn.evis_srv6, []) : {
+        key         = format("%s/%s", device.name, evi.id)
+        device_name = device.name
+        vpn_id      = try(evi.id, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.id, null)
+        description = try(evi.description, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.description, null)
+        bgp_rd = try(evi.bgp.rd, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.bgp.rd, null) != null ? provider::utils::normalize_bgp_rd(
+          try(evi.bgp.rd, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.bgp.rd)
+        ) : null
+        bgp_route_policy_import     = try(evi.bgp.import_route_policy, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.bgp.import_route_policy, null)
+        bgp_route_policy_export     = try(evi.bgp.export_route_policy, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.bgp.export_route_policy, null)
+        bgp_table_policy            = try(evi.bgp.table_policy, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.bgp.table_policy, null)
+        bgp_implicit_import_disable = try(evi.bgp.implicit_import_disable, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.bgp.implicit_import_disable, null)
+        bgp_route_target_import = try(evi.bgp.route_target_imports, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.bgp.route_target_imports, null) != null ? [
+          for rt in try(evi.bgp.route_target_imports, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.bgp.route_target_imports) : provider::utils::normalize_bgp_rt(rt)
+        ] : null
+        bgp_route_target_export = try(evi.bgp.route_target_exports, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.bgp.route_target_exports, null) != null ? [
+          for rt in try(evi.bgp.route_target_exports, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.bgp.route_target_exports) : provider::utils::normalize_bgp_rt(rt)
+        ] : null
+        preferred_nexthop_lowest_ip            = try(evi.preferred_nexthop, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.preferred_nexthop, null) == "lowest-ip" ? true : null
+        preferred_nexthop_highest_ip           = try(evi.preferred_nexthop, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.preferred_nexthop, null) == "highest-ip" ? true : null
+        preferred_nexthop_modulo               = try(evi.preferred_nexthop, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.preferred_nexthop, null) == "modulo" ? true : null
+        advertise_mac                          = try(evi.advertise_mac, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.advertise_mac, null)
+        advertise_mac_bvi_mac                  = try(evi.advertise_mac_bvi_mac, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.advertise_mac_bvi_mac, null)
+        unknown_unicast_suppression            = try(evi.unknown_unicast_suppression, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.unknown_unicast_suppression, null)
+        ignore_mtu_mismatch                    = try(evi.mtu_match, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.mtu_match, null) == "ignore" ? true : null
+        ignore_mtu_mismatch_disable_deprecated = try(evi.mtu_match_disable_deprecated, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.mtu_match_disable_deprecated, null)
+        enforce_mtu_match                      = try(evi.mtu_match, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.mtu_match, null) == "enforce" ? true : null
+        transmit_mtu_zero                      = try(evi.transmit_mtu, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.transmit_mtu, null) == "zero" ? true : null
+        transmit_mtu_zero_disable_deprecated   = try(evi.transmit_mtu_disable_deprecated, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.transmit_mtu_disable_deprecated, null)
+        transmit_l2_mtu                        = try(evi.transmit_mtu, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.transmit_mtu, null) == "layer_2" ? true : null
+        re_origination_disable                 = try(evi.re_origination_disable, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.re_origination_disable, null)
+        etree                                  = try(evi.etree, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.etree, null) == true || try(evi.etree, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.etree, null) == "rt_leaf" ? true : null
+        etree_rt_leaf                          = try(evi.etree, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.etree, null) == "rt_leaf" ? true : null
+        bvi_coupled_mode                       = try(evi.bvi_coupled_mode, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.bvi_coupled_mode, null)
+        locators = local.device_is_25x[device.name] ? null : try(length(evi.locators) == 0, true) ? null : [
+          for locator in evi.locators : {
+            locator_name                        = try(locator.name, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.locators.name, null)
+            usid_allocation_wide_local_id_block = try(locator.usid_allocation_wide_local_id_block, local.defaults.iosxr.devices.configuration.evpn.evis_srv6.locators.usid_allocation_wide_local_id_block, null)
+          }
+        ]
+        locator_name                                = local.device_is_25x[device.name] ? try(evi.locators[0].name, null) : null
+        locator_usid_allocation_wide_local_id_block = local.device_is_25x[device.name] ? try(evi.locators[0].usid_allocation_wide_local_id_block, null) : null
+      }
+    ]
+  ])
+}
+
+resource "iosxr_evpn_segment_routing_srv6_evi" "evpn_segment_routing_srv6_evi" {
+  for_each                                    = { for evi in local.evpn_evis_srv6 : evi.key => evi }
+  device                                      = each.value.device_name
+  vpn_id                                      = each.value.vpn_id
+  description                                 = each.value.description
+  bgp_rd_two_byte_as_number                   = try(each.value.bgp_rd.format == "two_byte_as" ? each.value.bgp_rd.as_number : null, null)
+  bgp_rd_two_byte_as_index                    = try(each.value.bgp_rd.format == "two_byte_as" ? each.value.bgp_rd.assigned_number : null, null)
+  bgp_rd_four_byte_as_number                  = try(each.value.bgp_rd.format == "four_byte_as" ? each.value.bgp_rd.as_number : null, null)
+  bgp_rd_four_byte_as_index                   = try(each.value.bgp_rd.format == "four_byte_as" ? each.value.bgp_rd.assigned_number : null, null)
+  bgp_rd_ipv4_address                         = try(each.value.bgp_rd.format == "ipv4_address" ? each.value.bgp_rd.ipv4_address : null, null)
+  bgp_rd_ipv4_address_index                   = try(each.value.bgp_rd.format == "ipv4_address" ? each.value.bgp_rd.assigned_number : null, null)
+  bgp_route_policy_import                     = each.value.bgp_route_policy_import
+  bgp_route_policy_export                     = each.value.bgp_route_policy_export
+  bgp_table_policy                            = each.value.bgp_table_policy
+  bgp_implicit_import_disable                 = each.value.bgp_implicit_import_disable
+  preferred_nexthop_lowest_ip                 = each.value.preferred_nexthop_lowest_ip
+  preferred_nexthop_highest_ip                = each.value.preferred_nexthop_highest_ip
+  preferred_nexthop_modulo                    = each.value.preferred_nexthop_modulo
+  advertise_mac                               = each.value.advertise_mac
+  advertise_mac_bvi_mac                       = each.value.advertise_mac_bvi_mac
+  unknown_unicast_suppression                 = each.value.unknown_unicast_suppression
+  ignore_mtu_mismatch                         = each.value.ignore_mtu_mismatch
+  ignore_mtu_mismatch_disable_deprecated      = each.value.ignore_mtu_mismatch_disable_deprecated
+  enforce_mtu_match                           = each.value.enforce_mtu_match
+  transmit_mtu_zero                           = each.value.transmit_mtu_zero
+  transmit_mtu_zero_disable_deprecated        = each.value.transmit_mtu_zero_disable_deprecated
+  transmit_l2_mtu                             = each.value.transmit_l2_mtu
+  re_origination_disable                      = each.value.re_origination_disable
+  etree                                       = each.value.etree
+  etree_rt_leaf                               = each.value.etree_rt_leaf
+  bvi_coupled_mode                            = each.value.bvi_coupled_mode
+  locators                                    = each.value.locators
+  locator_name                                = each.value.locator_name
+  locator_usid_allocation_wide_local_id_block = each.value.locator_usid_allocation_wide_local_id_block
   bgp_route_target_import_two_byte_as_format = try(length([for rt in each.value.bgp_route_target_import : rt if rt.format == "two_byte_as"]) == 0, true) ? null : [
     for rt in each.value.bgp_route_target_import : {
       as_number       = rt.as_number
