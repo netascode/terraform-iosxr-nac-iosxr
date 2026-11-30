@@ -156,3 +156,99 @@ resource "iosxr_l2vpn_pw_class" "l2vpn_pw_class" {
     iosxr_l2vpn.l2vpn
   ]
 }
+
+##### L2VPN Xconnect Group #####
+
+locals {
+  l2vpn_xconnect_group = flatten([
+    for device in local.devices : [
+      for group in try(local.device_config[device.name].l2vpn.xconnect_groups, []) : {
+        key         = format("%s/%s", device.name, group.name)
+        device_name = device.name
+        group_name  = try(group.name, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.name, null)
+        p2ps = try(length(group.p2ps) == 0, true) ? null : [for p2p in group.p2ps : {
+          p2p_xconnect_name     = try(p2p.name, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.name, null)
+          description           = try(p2p.description, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.description, null)
+          interworking_ethernet = try(p2p.interworking, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.interworking, null) == "ethernet" ? true : null
+          interworking_ipv4     = try(p2p.interworking, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.interworking, null) == "ipv4" ? true : null
+          interfaces = try(length(p2p.interfaces) == 0, true) ? null : [for interface in p2p.interfaces : {
+            interface_name = try(interface.name, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.interfaces.name, null)
+          }]
+          backup_interfaces = try(length(p2p.backup_interfaces) == 0, true) ? null : [for interface in p2p.backup_interfaces : {
+            interface_name = try(interface.name, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.backup_interfaces.name, null)
+          }]
+          ipv4_neighbors = try(length(p2p.ipv4_neighbors) == 0, true) ? null : [for neighbor in p2p.ipv4_neighbors : {
+            address                  = try(neighbor.address, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv4_neighbors.address, null)
+            pw_id                    = try(neighbor.pw_id, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv4_neighbors.pw_id, null)
+            pw_class                 = try(neighbor.pw_class, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv4_neighbors.pw_class, null)
+            bandwidth                = try(neighbor.bandwidth, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv4_neighbors.bandwidth, null)
+            mpls_static_label_local  = try(neighbor.mpls_static_label_local, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv4_neighbors.mpls_static_label_local, null)
+            mpls_static_label_remote = try(neighbor.mpls_static_label_remote, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv4_neighbors.mpls_static_label_remote, null)
+            tag_impose_vlan          = try(neighbor.tag_impose_vlan, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv4_neighbors.tag_impose_vlan, null)
+            backup_neighbors = try(length(neighbor.backup_neighbors) == 0, true) ? null : [for backup in neighbor.backup_neighbors : {
+              address                  = try(backup.address, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv4_neighbors.backup_neighbors.address, null)
+              pw_id                    = try(backup.pw_id, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv4_neighbors.backup_neighbors.pw_id, null)
+              pw_class                 = try(backup.pw_class, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv4_neighbors.backup_neighbors.pw_class, null)
+              mpls_static_label_local  = try(backup.mpls_static_label_local, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv4_neighbors.backup_neighbors.mpls_static_label_local, null)
+              mpls_static_label_remote = try(backup.mpls_static_label_remote, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv4_neighbors.backup_neighbors.mpls_static_label_remote, null)
+            }]
+          }]
+          ipv6_neighbors = try(length(p2p.ipv6_neighbors) == 0, true) ? null : [for neighbor in p2p.ipv6_neighbors : {
+            address                  = try(neighbor.address, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv6_neighbors.address, null)
+            pw_id                    = try(neighbor.pw_id, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv6_neighbors.pw_id, null)
+            pw_class                 = try(neighbor.pw_class, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv6_neighbors.pw_class, null)
+            source_ipv6_address      = try(neighbor.source_ipv6_address, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv6_neighbors.source_ipv6_address, null)
+            mpls_static_label_local  = try(neighbor.mpls_static_label_local, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv6_neighbors.mpls_static_label_local, null)
+            mpls_static_label_remote = try(neighbor.mpls_static_label_remote, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv6_neighbors.mpls_static_label_remote, null)
+            tag_impose_vlan          = try(neighbor.tag_impose_vlan, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv6_neighbors.tag_impose_vlan, null)
+            backup_neighbors = try(length(neighbor.backup_neighbors) == 0, true) ? null : [for backup in neighbor.backup_neighbors : {
+              address                  = try(backup.address, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv6_neighbors.backup_neighbors.address, null)
+              pw_id                    = try(backup.pw_id, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv6_neighbors.backup_neighbors.pw_id, null)
+              pw_class                 = try(backup.pw_class, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv6_neighbors.backup_neighbors.pw_class, null)
+              mpls_static_label_local  = try(backup.mpls_static_label_local, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv6_neighbors.backup_neighbors.mpls_static_label_local, null)
+              mpls_static_label_remote = try(backup.mpls_static_label_remote, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.ipv6_neighbors.backup_neighbors.mpls_static_label_remote, null)
+            }]
+          }]
+          evpn_target_neighbors = try(length(p2p.evpn_target_neighbors) == 0, true) ? null : [for neighbor in p2p.evpn_target_neighbors : {
+            vpn_id       = try(neighbor.vpn_id, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.evpn_target_neighbors.vpn_id, null)
+            remote_ac_id = try(neighbor.remote_ac_id, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.evpn_target_neighbors.remote_ac_id, null)
+            source       = try(neighbor.source, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.evpn_target_neighbors.source, null)
+            pw_class     = try(neighbor.pw_class, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.evpn_target_neighbors.pw_class, null)
+          }]
+          evpn_service_neighbors = try(length(p2p.evpn_service_neighbors) == 0, true) ? null : [for neighbor in p2p.evpn_service_neighbors : {
+            vpn_id     = try(neighbor.vpn_id, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.evpn_service_neighbors.vpn_id, null)
+            service_id = try(neighbor.service_id, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.evpn_service_neighbors.service_id, null)
+            pw_class   = try(neighbor.pw_class, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.evpn_service_neighbors.pw_class, null)
+          }]
+          evpn_target_neighbors_segment_routing = try(length(p2p.evpn_target_neighbors_segment_routing) == 0, true) ? null : [for neighbor in p2p.evpn_target_neighbors_segment_routing : {
+            vpn_id                       = try(neighbor.vpn_id, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.evpn_target_neighbors_segment_routing.vpn_id, null)
+            remote_ac_id                 = try(neighbor.remote_ac_id, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.evpn_target_neighbors_segment_routing.remote_ac_id, null)
+            source                       = try(neighbor.source, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.evpn_target_neighbors_segment_routing.source, null)
+            segment_routing_srv6_locator = try(neighbor.srv6_locator, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.evpn_target_neighbors_segment_routing.srv6_locator, null)
+          }]
+          evpn_service_neighbors_segment_routing = try(length(p2p.evpn_service_neighbors_segment_routing) == 0, true) ? null : [for neighbor in p2p.evpn_service_neighbors_segment_routing : {
+            vpn_id                       = try(neighbor.vpn_id, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.evpn_service_neighbors_segment_routing.vpn_id, null)
+            service_id                   = try(neighbor.service_id, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.evpn_service_neighbors_segment_routing.service_id, null)
+            segment_routing_srv6_locator = try(neighbor.srv6_locator, local.defaults.iosxr.devices.configuration.l2vpn.xconnect_groups.p2ps.evpn_service_neighbors_segment_routing.srv6_locator, null)
+          }]
+        }]
+      }
+    ]
+  ])
+}
+
+resource "iosxr_l2vpn_xconnect_group" "l2vpn_xconnect_group" {
+  for_each   = { for group in local.l2vpn_xconnect_group : group.key => group }
+  device     = each.value.device_name
+  group_name = each.value.group_name
+  p2ps       = each.value.p2ps
+
+  depends_on = [
+    iosxr_l2vpn.l2vpn,
+    iosxr_l2vpn_pw_class.l2vpn_pw_class,
+    iosxr_interface_ethernet.ethernet,
+    iosxr_interface_ethernet_subinterface.ethernet_subinterface,
+    iosxr_interface_bundle_ether.bundle_ether,
+    iosxr_interface_bundle_ether_subinterface.bundle_ether_subinterface,
+  ]
+}

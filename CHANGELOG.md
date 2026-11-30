@@ -1,5 +1,6 @@
 ## Unreleased
 
+- L2VPN point-to-point cross-connects (`l2vpn.xconnect_groups[].p2ps`): attachment circuits and backup interface, interworking, IPv4/IPv6 pseudowire neighbors (pw-class, static labels, tag-impose, backup neighbors), EVPN target/service neighbors (MPLS and SRv6)
 - BREAKING CHANGE: Remove the deprecated device-level `cli_templates` attribute. Define CLI templates via the unified `templates` structure with `type: cli`, applied by name at global/device-group/device scope
 - BREAKING CHANGE: Consolidate L2VPN configuration under a single `l2vpn` object. Bridge domains are now nested under their parent bridge group (with `name` replacing `bridge_group_name`/`bridge_domain_name`) and pseudowire classes moved under `l2vpn`.
 - `routed_interfaces` (BVI) support added to bridge domains.
